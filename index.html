@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Humaniser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+/* VOICE: a calm editing desk, practical and quick.
+   IDEA: an editor's proofing line, text passing station to station.
+   PICTURE: the pipeline of five passes, each a station you switch on, lit as work moves through it.
+   COLOUR and TYPE: white paper, black ink, lilac proof block, highlighter pink accent; Newsreader titles, Instrument Sans body.
+   LAYOUT: input + pipeline left, output right; stacks on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121014);--ink:light-dark(#141216,#f1eef5);--mute:light-dark(#5d5866,#aaa3b5);--line:light-dark(#e3dfe8,#2e2934);--card:light-dark(#faf9fc,#1b1820);--lilac:light-dark(#ebe2ff,#2a2140);--pink:light-dark(#e0217a,#ff5ca8);--pinkbg:light-dark(#ffe1ef,#3d1529)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Newsreader,Georgia,serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,48px)}h2{font-size:22px}
+.top{padding:28px max(5vw,16px) 22px;background:var(--lilac);display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+.top p{margin:6px 0 0;color:var(--mute);max-width:60ch}
+.wrap{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card+.card{margin-top:16px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1}
+button,select,input[type=text]{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 16px;cursor:pointer;font-weight:500}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.drop:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.go{background:var(--pink);color:#fff;border-color:var(--pink);font-weight:600;flex:1}
+button:disabled{opacity:.45;cursor:not-allowed}
+textarea{width:100%;min-height:300px;resize:vertical;font:16px/1.6 "Instrument Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px}
+.drop{border:2px dashed var(--line);border-radius:12px;min-height:300px;display:grid;place-items:center;text-align:center;padding:20px;cursor:pointer;background:var(--bg)}
+.drop.over{border-color:var(--pink);background:var(--pinkbg)}
+.drop strong{font-family:Newsreader,Georgia,serif;font-size:22px;display:block}
+.meta{color:var(--mute);font-size:14px;margin-top:8px}
+.line{list-style:none;margin:12px 0 0;padding:0;position:relative}
+.line::before{content:"";position:absolute;left:21px;top:22px;bottom:22px;width:2px;background:var(--line)}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;position:relative}
+.dot{width:44px;height:44px;border-radius:50%;background:var(--bg);border:2px solid var(--line);display:grid;place-items:center;font-weight:600;font-size:14px;z-index:1;transition:background .3s,border-color .3s}
+.st.on .dot{border-color:var(--ink)}
+.st.run .dot{background:var(--pink);border-color:var(--pink);color:#fff}
+.st.done .dot{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.st b{display:block}.st span{color:var(--mute);font-size:14px;line-height:1.4;display:block}
+.sw{appearance:none;width:52px;height:30px;border-radius:15px;background:var(--line);position:relative;cursor:pointer;margin:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--bg);transition:left .2s}
+.sw:checked{background:var(--ink)}.sw:checked::after{left:25px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label.f{display:block;font-size:14px;color:var(--mute)}
+label.f select,label.f input{display:block;width:100%;margin-top:4px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;width:0;background:var(--pink);transition:width .3s}
+.status{font-size:14px;color:var(--mute);margin-top:8px;min-height:1.5em}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:10px 0}
+.stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+.warn{background:var(--pinkbg);border-radius:10px;padding:10px 14px;font-size:14px;margin-top:10px}
+.hide{display:none!important}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>Humaniser</h1><p>Paste any amount of text, or drop in a Word or PowerPoint file. It goes through up to five rewriting passes in turn, and files come back with their layout intact.</p></div>
+</header>
+
+<main class="wrap">
+<section>
+  <div class="card">
+    <div class="tabs" role="tablist">
+      <button id="tText" aria-pressed="true">Paste text</button>
+      <button id="tFile" aria-pressed="false">Upload a file</button>
+    </div>
+    <div id="pText">
+      <textarea id="input" placeholder="Paste your text here. There's no length limit; long pieces are split into chunks automatically."></textarea>
+      <div class="meta" id="inCount">0 words</div>
+    </div>
+    <div id="pFile" class="hide">
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a file">
+        <div><strong>Drop a file here</strong>or click to choose: .docx, .pptx, .txt or .md<div class="meta" id="fileInfo"></div></div>
+      </div>
+      <input type="file" id="file" accept=".docx,.pptx,.txt,.md" class="hide">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Passes</h2>
+    <ol class="line" id="line"></ol>
+  </div>
+
+  <div class="card">
+    <h2>Settings</h2>
+    <div class="grid" style="margin-top:12px">
+      <label class="f">Tone<select id="tone">
+        <option value="natural and conversational, like a thoughtful person writing to a colleague">Natural</option>
+        <option value="clear and professional, like a capable person writing at work">Professional</option>
+        <option value="academic but readable, like a good student or researcher writing in their own words, keeping citations and formal register">Academic</option>
+        <option value="casual and friendly, like someone writing a blog post or message">Casual</option>
+        <option value="warm and persuasive, like a confident marketer who avoids hype">Marketing</option>
+      </select></label>
+      <label class="f">Spelling<select id="variant"><option value="British English">British</option><option value="American English">American</option></select></label>
+      <label class="f">Strength<select id="strength">
+        <option value="light: keep most wording, change only what sounds stiff or generic">Light</option>
+        <option value="medium: rework phrasing freely while keeping structure and every point" selected>Medium</option>
+        <option value="strong: rewrite each passage fully in fresh words while keeping every point">Strong</option>
+      </select></label>
+    </div>
+    <label class="f" style="margin-top:12px">Words to keep exactly as written (comma separated)<input type="text" id="keep" placeholder="e.g. product names, technical terms"></label>
+  </div>
+</section>
+
+<section>
+  <div class="card">
+    <h2>Result</h2>
+    <div class="row">
+      <button class="go" id="run">Humanise</button>
+      <button id="stop" class="hide">Stop</button>
+    </div>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="status" id="status" aria-live="polite"></div>
+    <div id="aiOff" class="warn hide">AI passes aren't available in this view, so only the instant phrase sweep will run. Open the page on claude.ai to use all five passes.</div>
+    <div class="stats" id="stats"></div>
+    <textarea id="output" placeholder="The humanised text appears here." readonly></textarea>
+    <div class="row">
+      <button id="copy" disabled>Copy text</button>
+      <button id="dl" disabled>Download</button>
+    </div>
+    <div class="note" id="fileNote"></div>
+    <div id="warns"></div>
+  </div>
+  <p class="note">Each paragraph in a Word or PowerPoint file is rewritten in place. Paragraph and slide styling stays the same, but mixed formatting inside one paragraph (say, a single bold word) takes on the paragraph's first style. Always read the result before you use it.</p>
+</section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const PASSES=[
+  {id:'sweep',n:'Phrase sweep',d:'Instant, no AI. Swaps stock filler phrases and stiff words for plain ones.',ai:false},
+  {id:'plain',n:'Plain speaker',d:'Cuts buzzwords, hedging and generic openers. Prefers concrete, everyday words.',ai:true,
+   p:'Make it read like a knowledgeable person explaining plainly. Remove filler openers and closers, stacked hedges and buzzwords (for example delve, tapestry, leverage, robust, seamless, pivotal, crucial, landscape, realm, foster, underscore, "in today\'s fast-paced world", "it is important to note", "plays a vital role"). Prefer concrete verbs and everyday words. Remove clichés.'},
+  {id:'rhythm',n:'Rhythm',d:'Varies sentence length and shape so it doesn\'t march in step.',ai:true,
+   p:'Vary the rhythm. Mix short sentences with longer ones, split or join sentences where it reads naturally, avoid starting neighbouring sentences the same way, and break up formulaic patterns such as lists of exactly three, "not only X but also Y" and paired adjectives. Use contractions where the tone allows.'},
+  {id:'voice',n:'Voice',d:'Gives it one consistent human voice in the tone you pick.',ai:true,
+   p:'Make it sound like one real writer with this tone: {tone}. Allow specific word choices and a little personality where it fits the tone, without adding new claims, opinions, anecdotes or facts.'},
+  {id:'proof',n:'Proofread',d:'Fixes grammar and spelling, trims dashes, smooths anything still stiff.',ai:true,
+   p:'Do a final light proofread in {variant}: fix grammar, spelling and punctuation, replace most em dashes with commas, full stops or brackets, and smooth anything still stiff. Change as little as necessary.'}
+];
+const on=Object.fromEntries(PASSES.map(p=>[p.id,true]));
+$('#line').innerHTML=PASSES.map((p,i)=>`<li class="st on" id="st-${p.id}"><div class="dot">${i+1}</div><div><b>${p.n}</b><span>${p.d}</span></div><input type="checkbox" class="sw" id="sw-${p.id}" checked aria-label="${p.n}"></li>`).join('');
+PASSES.forEach(p=>$('#sw-'+p.id).addEventListener('change',e=>{on[p.id]=e.target.checked;$('#st-'+p.id).classList.toggle('on',e.target.checked)}));
+
+let sample=null,downloads=null,mode='text',file=null,result=null,ctrl=null;
+(async()=>{try{if(window.claude&&claude.use){[sample,downloads]=await Promise.all([claude.use('sample'),claude.use('downloads')])}}catch(e){}
+  $('#aiOff').classList.toggle('hide',!!sample)})();
+
+const words=s=>(s.trim().match(/\S+/g)||[]).length;
+$('#input').addEventListener('input',()=>{$('#inCount').textContent=words($('#input').value).toLocaleString()+' words'});
+try{const d=localStorage.getItem('hum-draft');if(d){$('#input').value=d;$('#input').dispatchEvent(new Event('input'))}}catch(e){}
+$('#input').addEventListener('change',()=>{try{localStorage.setItem('hum-draft',$('#input').value.slice(0,200000))}catch(e){}});
+
+function setMode(m){mode=m;$('#tText').setAttribute('aria-pressed',m==='text');$('#tFile').setAttribute('aria-pressed',m==='file');$('#pText').classList.toggle('hide',m!=='text');$('#pFile').classList.toggle('hide',m!=='file')}
+$('#tText').onclick=()=>setMode('text');$('#tFile').onclick=()=>setMode('file');
+const drop=$('#drop');
+drop.onclick=()=>$('#file').click();
+drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#file').click()}};
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');if(e.dataTransfer.files[0])pick(e.dataTransfer.files[0])};
+$('#file').onchange=e=>{if(e.target.files[0])pick(e.target.files[0])};
+function pick(f){
+  const ext=(f.name.split('.').pop()||'').toLowerCase();
+  if(!['docx','pptx','txt','md'].includes(ext)){$('#fileInfo').textContent='That file type isn\'t supported. Use .docx, .pptx, .txt or .md.';file=null;return}
+  file=f;$('#fileInfo').textContent=`${f.name} · ${(f.size/1024).toFixed(0)} KB · ready`;
+}
+
+/* ---------- Pass 1: rule-based phrase sweep ---------- */
+const kc=(m,r)=>m[0]===m[0].toUpperCase()&&m[0]!==m[0].toLowerCase()?r[0].toUpperCase()+r.slice(1):r;
+const SWAPS=[['utilise','use'],['utilize','use'],['utilisation','use'],['utilization','use'],['leverage','use'],['in order to','to'],['delve into','look at'],['delves into','looks at'],['delving into','looking at'],['a plethora of','plenty of'],['a myriad of','many'],['myriad','many'],['embark on','start'],['embarked on','started'],['commence','start'],['commenced','started'],['seamlessly','smoothly'],['seamless','smooth'],['a testament to','proof of'],['navigate the complexities of','deal with'],['in the realm of','in'],['the realm of','the world of'],['due to the fact that','because'],['at this point in time','now'],['prior to','before'],['subsequently','later'],['endeavour','try'],['endeavor','try'],['facilitate','help'],['facilitates','helps'],['pivotal','key'],['paramount','vital'],['bolster','strengthen'],['ever-evolving','changing'],['ever-changing','changing'],['multifaceted','complex'],['showcasing','showing'],['showcases','shows'],['showcase','show'],['meticulously','carefully'],['meticulous','careful'],['underscores','highlights'],['underscore','highlight'],['a wide array of','a range of'],['a wide range of','many'],['harness','use'],['unlock the potential of','make the most of']];
+const SWAP_RX=SWAPS.map(([a,b])=>[new RegExp('\\b'+a.replace(/[-]/g,'\\-')+'\\b','gi'),b]);
+const OPENERS=["In today's fast-paced world,","In today’s fast-paced world,","In today's digital age,","In today’s digital age,","In conclusion,","In summary,","Ultimately,","It is important to note that","It's important to note that","It’s important to note that","It is worth noting that","It's worth noting that","It’s worth noting that","Additionally,","Furthermore,","Moreover,","Notably,","Importantly,"];
+const OPEN_RX=OPENERS.map(o=>new RegExp('(^|[.!?]["”’)]?\\s+)'+o.replace(/[.*+?^${}()|[\]\\']/g,'\\$&')+'\\s+(\\S)','g'));
+function sweep(t,keep){
+  const prot=[];keep.forEach((k,i)=>{if(k)t=t.split(k).join(`\u0001${i}\u0002`),prot[i]=k});
+  for(const rx of OPEN_RX)t=t.replace(rx,(m,p,c)=>p+c.toUpperCase());
+  for(const [rx,r] of SWAP_RX)t=t.replace(rx,m=>kc(m,r));
+  t=t.replace(/\s*—\s*/g,', ').replace(/ – /g,', ').replace(/,\s*,/g,',');
+  return t.replace(/\u0001(\d+)\u0002/g,(m,i)=>prot[i]);
+}
+
+/* ---------- AI passes ---------- */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function prompt(pass,texts,cfg){
+  const job=pass.p.replace('{tone}',cfg.tone).replace('{variant}',cfg.variant);
+  return `You are a skilled human editor improving writing so it reads naturally, as if a person wrote it.
+Rules for every item:
+- Keep the full meaning, every point, fact, number, date, name, quotation and citation. Do not add new information or remove points.
+- Write in ${cfg.variant}. Strength: ${cfg.strength}.
+${cfg.keep.length?`- Keep these terms exactly as written: ${cfg.keep.join(', ')}.\n`:''}- If an item is a heading, label, name, number, reference or code, return it unchanged.
+- Keep each item as one paragraph (no new line breaks) and roughly the same length.
+This pass: ${job}
+
+The input is a JSON array of ${texts.length} strings. Reply with ONLY a JSON array of exactly ${texts.length} strings, in the same order, each the edited version of the matching item. No commentary.
+
+INPUT:
+${JSON.stringify(texts)}`;
+}
+function parseArr(s,n){
+  const a=s.indexOf('['),b=s.lastIndexOf(']');if(a<0||b<a)return null;
+  try{const v=JSON.parse(s.slice(a,b+1));return Array.isArray(v)&&v.length===n&&v.every(x=>typeof x==='string')?v:null}catch(e){return null}
+}
+async function ai(pass,texts,cfg,signal){
+  let tries=0,rl=0;
+  while(true){
+    if(signal.aborted)throw {code:'aborted'};
+    try{
+      const r=await sample(prompt(pass,texts,cfg),{signal,modelTier:'default',cache:false});
+      const v=parseArr(r.text||'',texts.length);
+      if(v)return v;
+      if(++tries>=2)return null;
+    }catch(e){
+      if(signal.aborted||e?.name==='AbortError')throw {code:'aborted'};
+      if(e?.code==='rate_limited'&&rl<4){rl++;setStatus(`Busy, waiting a moment before retrying (${rl}/4)…`);await sleep(6000*rl);continue}
+      if(e?.code==='not_granted')throw {code:'not_granted'};
+      if(++tries>=2)throw e;
+    }
+  }
+}
+
+/* ---------- Batching (no length limit) ---------- */
+const MAXC=3500,MAXN=40;
+function batches(idx,texts){
+  const out=[];let cur=[],c=0;
+  for(const i of idx){const l=texts[i].length;if(cur.length&&(c+l>MAXC||cur.length>=MAXN)){out.push(cur);cur=[];c=0}cur.push(i);c+=l}
+  if(cur.length)out.push(cur);return out;
+}
+function splitLong(p){ // split very long plain-text paragraphs at sentence ends
+  if(p.length<=MAXC)return [p];
+  const s=p.match(/[^.!?]+[.!?]+["”’)]*\s*|[^.!?]+$/g)||[p];const out=[];let cur='';
+  for(const x of s){if(cur&&cur.length+x.length>MAXC){out.push(cur);cur=''}cur+=x}
+  if(cur)out.push(cur);return out;
+}
+
+/* ---------- File handling ---------- */
+const NS={docx:'http://schemas.openxmlformats.org/wordprocessingml/2006/main',pptx:'http://schemas.openxmlformats.org/drawingml/2006/main'};
+const PARTS={docx:/^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/,pptx:/^ppt\/(slides\/slide\d+|notesSlides\/notesSlide\d+)\.xml$/};
+async function readOffice(f,kind){
+  const zip=await JSZip.loadAsync(f),ns=NS[kind],parts=[],segs=[];
+  const names=Object.keys(zip.files).filter(n=>PARTS[kind].test(n)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  for(const name of names){
+    const doc=new DOMParser().parseFromString(await zip.file(name).async('string'),'application/xml');
+    parts.push({name,doc});
+    for(const p of Array.from(doc.getElementsByTagNameNS(ns,'p'))){
+      const ts=Array.from(p.getElementsByTagNameNS(ns,'t')).filter(t=>{let a=t.parentNode;while(a&&!(a.localName==='p'&&a.namespaceURI===ns))a=a.parentNode;return a===p});
+      const text=ts.map(t=>t.textContent).join('');
+      if(ts.length)segs.push({ts,text});
+    }
+  }
+  return {zip,parts,segs};
+}
+async function writeOffice(o,kind,texts){
+  o.segs.forEach((s,i)=>{if(texts[i]===s.text)return;s.ts[0].textContent=texts[i];
+    if(kind==='docx')s.ts[0].setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');
+    for(let j=1;j<s.ts.length;j++)s.ts[j].textContent=''});
+  for(const p of o.parts){let x=new XMLSerializer().serializeToString(p.doc);if(!x.startsWith('<?xml'))x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+x;o.zip.file(p.name,x)}
+  const mime=kind==='docx'?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+  return o.zip.generateAsync({type:'blob',mimeType:mime,compression:'DEFLATE'});
+}
+
+/* ---------- Run ---------- */
+function setStatus(s){$('#status').textContent=s}
+function mark(id,cls){PASSES.forEach(p=>{const el=$('#st-'+p.id);if(cls==='reset')el.classList.remove('run','done')});if(id){const el=$('#st-'+id);el.classList.remove('run','done');el.classList.add(cls)}}
+function warn(msg){const d=document.createElement('div');d.className='warn';d.textContent=msg;$('#warns').appendChild(d)}
+
+$('#run').onclick=async()=>{
+  const cfg={tone:$('#tone').value,variant:$('#variant').value,strength:$('#strength').value,keep:$('#keep').value.split(',').map(s=>s.trim()).filter(Boolean)};
+  let texts,kind='txt',office=null,name='humanised.txt';
+  $('#warns').innerHTML='';$('#fileNote').textContent='';result=null;$('#copy').disabled=$('#dl').disabled=true;
+  try{
+    if(mode==='file'){
+      if(!file){setStatus('Choose a file first.');return}
+      const ext=file.name.split('.').pop().toLowerCase();name=file.name.replace(/\.[^.]+$/,'')+'-humanised.'+ext;
+      if(ext==='docx'||ext==='pptx'){kind=ext;setStatus('Reading the file…');office=await readOffice(file,kind);texts=office.segs.map(s=>s.text)}
+      else{texts=(await file.text()).split('\n').flatMap(splitLong)}
+    }else{
+      const v=$('#input').value;if(!v.trim()){setStatus('Paste some text first.');return}
+      texts=v.split('\n').flatMap(splitLong);
+    }
+  }catch(e){setStatus('Couldn\'t read that file. Is it a valid .docx or .pptx?');return}
+
+  const idx=texts.map((t,i)=>i).filter(i=>words(texts[i])>=4);
+  if(!idx.length){setStatus('There\'s no paragraph long enough to rewrite.');return}
+  const passes=PASSES.filter(p=>on[p.id]&&(!p.ai||sample));
+  if(!passes.length){setStatus('Switch on at least one pass.');return}
+  const bs=batches(idx,texts),total=passes.reduce((n,p)=>n+(p.ai?bs.length:1),0);let doneN=0;
+  const orig=texts.slice(),wIn=idx.reduce((n,i)=>n+words(texts[i]),0);
+  ctrl=new AbortController();$('#run').disabled=true;$('#stop').classList.remove('hide');mark(null,'reset');
+  $('#stats').innerHTML=`<span>Paragraphs <b>${idx.length.toLocaleString()}</b></span><span>Words <b>${wIn.toLocaleString()}</b></span><span>Chunks <b>${bs.length}</b></span><span>Passes <b>${passes.length}</b></span>`;
+  let failed=0,stopped=false;
+  try{
+    for(const [pi,p] of passes.entries()){
+      mark(p.id,'run');
+      if(!p.ai){for(const i of idx)texts[i]=sweep(texts[i],cfg.keep);doneN++}
+      else for(const [bi,b] of bs.entries()){
+        setStatus(`Pass ${pi+1} of ${passes.length}: ${p.n}, chunk ${bi+1} of ${bs.length}`);
+        const out=await ai(p,b.map(i=>texts[i]),cfg,ctrl.signal).catch(e=>{if(e?.code)throw e;return null});
+        if(out)b.forEach((i,k)=>texts[i]=out[k]);else failed++;
+        doneN++;$('#prog').style.width=(100*doneN/total)+'%';
+        $('#output').value=texts.join(kind==='txt'?'\n':'\n\n');
+      }
+      $('#prog').style.width=(100*doneN/total)+'%';mark(p.id,'done');
+    }
+  }catch(e){
+    if(e?.code==='aborted'){stopped=true}
+    else if(e?.code==='not_granted'){warn('Permission for the AI passes was declined, so the text was only partly processed.');stopped=true}
+    else{warn('Something went wrong partway through. What finished is shown below.');stopped=true}
+  }
+  ctrl=null;$('#run').disabled=false;$('#stop').classList.add('hide');
+  if(failed)warn(`${failed} chunk${failed>1?'s':''} couldn't be rewritten in one pass and kept the previous version.`);
+  const wOut=idx.reduce((n,i)=>n+words(texts[i]),0),changed=idx.filter(i=>texts[i]!==orig[i]).length;
+  $('#stats').innerHTML+=`<span>Words after <b>${wOut.toLocaleString()}</b></span><span>Paragraphs changed <b>${changed.toLocaleString()}</b></span>`;
+  $('#output').value=texts.join(kind==='txt'?'\n':'\n\n');
+  if(kind!=='txt'){setStatus(stopped?'Stopped. Building the file from what finished…':'Building your file…');
+    result={blob:await writeOffice(office,kind,texts),name};
+    $('#fileNote').textContent=`The text above is a preview. Download gives you the full ${kind==='docx'?'Word document':'PowerPoint deck'} with its layout.`}
+  else result={blob:new Blob([texts.join('\n')],{type:'text/plain'}),name};
+  setStatus(stopped?'Stopped. The result so far is below.':'Done. Read it through before you use it.');
+  $('#copy').disabled=false;$('#dl').disabled=!downloads;
+  if(!downloads)$('#fileNote').textContent+=' Downloading needs the page open on claude.ai.';
+};
+$('#stop').onclick=()=>{if(ctrl)ctrl.abort()};
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#output').value);$('#copy').textContent='Copied';setTimeout(()=>$('#copy').textContent='Copy text',1500)}catch(e){$('#output').select()}};
+$('#dl').onclick=async()=>{if(!result||!downloads)return;try{await downloads.save({filename:result.name,data:result.blob})}catch(e){setStatus('The download was cancelled or blocked.')}};
+}
+</script>
+</body>
+</html>
