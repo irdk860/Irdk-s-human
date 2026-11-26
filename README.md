@@ -1,5 +1,7 @@
 # Irdks human
 
+**[Use it here](https://claude.ai/artifact/8CPWjfFEy5KPAz9F3hbi1D)**: opens the full version with all five passes (sign in to Claude to use the AI passes).
+
 A humaniser that rewrites text so it reads naturally. Paste text of any length or upload a Word (.docx), PowerPoint (.pptx), .txt or .md file. The text runs through up to five passes:
 
 1. **Phrase sweep**: instant, rule-based; swaps stock filler phrases and stiff words.
